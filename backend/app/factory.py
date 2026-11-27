@@ -66,6 +66,18 @@ def create_app() -> Flask:
     def api_签名规_get():
         return jsonify(签名目录.签名规())
 
+    @app.get("/api/盐序口径")
+    def api_盐序口径():
+        return jsonify(签名目录.盐序口径())
+
+    @app.post("/api/签名/重算")
+    def api_签名重算():
+        body = request.get_json(force=True, silent=True) or {}
+        try:
+            return jsonify(投递.重算签名(body["事件号"]))
+        except (KeyError, ValueError, RuntimeError) as e:
+            return jsonify({"错误": str(e)}), 409 if isinstance(e, RuntimeError) else 400
+
     @app.post("/api/签名规")
     def api_签名规_post():
         body = request.get_json(force=True, silent=True) or {}
@@ -193,6 +205,20 @@ def create_app() -> Flask:
         body = request.get_json(force=True, silent=True) or {}
         return jsonify(salto_svc.commit_action(body))
 
+    @app.post("/api/salto/对齐切流")
+    def api_salto_align_cutover():
+        return jsonify(salto_svc.对齐切流())
+
+    @app.post("/api/salto/对齐双写")
+    def api_salto_align_dual():
+        body = request.get_json(force=True, silent=True) or {}
+        return jsonify(salto_svc.对齐双写(body.get("反序影子")))
+
+    @app.post("/api/salto/拒回刷")
+    def api_salto_reject():
+        body = request.get_json(force=True, silent=True) or {}
+        return jsonify(salto_svc.拒回刷(body))
+
     @app.post("/api/salto/半修展示")
     def api_salto_half():
         return jsonify(salto_svc.half_fix_display())
@@ -204,6 +230,8 @@ def create_app() -> Flask:
     @app.post("/api/salto/切流")
     def api_salto_cut_post():
         body = request.get_json(force=True, silent=True) or {}
+        if salto_svc.是反序请求(body):
+            return jsonify(salto_cut_svc.拒回刷(body))
         return jsonify(salto_cut_svc.append_cutover(int(body.get("ref_id") or 1), str(body.get("note") or "")))
 
     @app.get("/api/salto/双写")
@@ -213,7 +241,9 @@ def create_app() -> Flask:
     @app.post("/api/salto/双写")
     def api_salto_dual_post():
         body = request.get_json(force=True, silent=True) or {}
-        return jsonify(salto_dual_svc.apply_dualwrite(str(body.get("note") or "")))
+        if salto_svc.是反序请求(body):
+            return jsonify(salto_svc.拒回刷(body))
+        return jsonify(salto_dual_svc.apply_dualwrite(str(body.get("note") or ""), body.get("反序影子")))
 
     @app.get("/api/salto/审计")
     def api_salto_audit():

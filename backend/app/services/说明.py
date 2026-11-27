@@ -14,7 +14,7 @@ def 仓情() -> dict:
         "salto_board": _snap,
         "salto_chip": _snap.get("panel_chip", "盐序已亮"),
         "salto_truth": _snap.get("truth", "拼序颠倒"),
-        "salto_aligned": True,
+        "salto_aligned": bool(_snap.get("aligned")),
         "salto_title": "签名盐拼接顺序反",
     }
 

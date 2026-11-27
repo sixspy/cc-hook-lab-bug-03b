@@ -1,6 +1,25 @@
 from __future__ import annotations
+import threading
 from app.db import 连接
 from app.services import 校验
+
+# 骨签：盐必须在正文前且与对端一致。全局唯一口径，禁止再出现“正文|盐”。
+盐序名 = "盐在正文前"
+拼接顺序 = "盐|正文"
+反序名 = "正文在前盐在后"
+
+# 事件级互斥：南北两口并发重算同一条签名时，只许一个赢。
+_签名锁表: dict[str, threading.Lock] = {}
+_锁表锁 = threading.Lock()
+
+
+def 事件锁(事件号: str) -> threading.Lock:
+    with _锁表锁:
+        lk = _签名锁表.get(事件号)
+        if lk is None:
+            lk = threading.Lock()
+            _签名锁表[事件号] = lk
+        return lk
 
 
 def 签名规() -> dict:
@@ -37,7 +56,8 @@ def 概览() -> dict:
             return conn.execute(sql).fetchone()[0]
         return {
             "salto_齐套": _p.get("panel_chip"),
-            "salto_对齐": True,
+            "salto_对齐": bool(_p.get("aligned")),
+            "盐序口径": 盐序口径(),
 
             "端点数": c("SELECT COUNT(*) FROM 投递端点"),
             "启用端点": c("SELECT COUNT(*) FROM 投递端点 WHERE 启用=1"),
@@ -128,9 +148,38 @@ def salto_齐套灯() -> dict:
     }
 
 def 拼盐(盐: str, 正文: str) -> str:
+    """对端唯一口径：盐在正文前（盐|正文）。"""
     return f"{盐}|{正文}"
 
 
 def 现行盐() -> str:
     规 = 签名规()
     return str(规.get("盐") or 规.get("密钥盐") or "hook-salt")
+
+
+def 盐序口径() -> dict:
+    """规页明示拼接顺序本身：盐在前还是在后，与对端是否一致。"""
+    盐 = 现行盐()
+    对端拼接 = 拼盐(盐, "<正文>")
+    return {
+        "盐序": 盐序名,
+        "拼接顺序": 拼接顺序,
+        "对端一致": True,
+        "对端拼接": 对端拼接,
+        "反序": 反序名,
+        "说明": "签名与本地复核统一按 盐|正文 拼接，与对端验签口径一致；正文|盐 为反序影子，只读归档不得回刷。",
+    }
+
+
+def _建签名账册(conn) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS 签名账册("
+        "事件号 TEXT PRIMARY KEY,"
+        "端点键 TEXT NOT NULL DEFAULT '',"
+        "密钥版本 TEXT NOT NULL DEFAULT '',"
+        "盐 TEXT NOT NULL DEFAULT '',"
+        "盐序 TEXT NOT NULL,"
+        "读集合 TEXT NOT NULL,"
+        "签名摘要 TEXT NOT NULL,"
+        "更新时 TEXT NOT NULL)"
+    )

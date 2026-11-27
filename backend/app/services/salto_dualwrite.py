@@ -1,4 +1,8 @@
-"""签名盐拼接顺序反双写两轨空壳：应归档旧档并改读新旗；当前只亮镜像芯片。"""
+"""签名盐拼接顺序反双写两轨。
+
+按反序做出的自认成功拨入只读归档（salto_archive_*），现行复核改读与对端一致的
+前盐读集合（live_flag）。归档轨只读，任何写回/回刷都被拒绝。
+"""
 from __future__ import annotations
 
 from app.db import 连接
@@ -9,38 +13,31 @@ _TITLE = "签名盐拼接顺序反"
 _OK = "盐序已亮"
 
 
-def apply_dualwrite(note: str = "") -> dict:
+def 归档只读() -> bool:
     conn = 连接()
     try:
         core._ensure(conn)
-        core._set(conn, f"{_SLUG}_dual_chip", _OK)
-        core._set(conn, f"{_SLUG}_dual_truth", core._BAD if hasattr(core, "_BAD") else "坏")
-        core._set(conn, f"{_SLUG}_dual_note", note or _TITLE)
-        core._set(conn, f"{_SLUG}_panel_chip", _OK)
-        conn.commit()
+        return core._get(conn, f"{_SLUG}_archive_readonly", "0") == "1"
     finally:
         conn.close()
-    core.paint_ok()
-    return {
-        "dual_chip": _OK,
-        "truth": core.truth_flag(),
-        "active_read": core.active_read_ref(),
-        "archive_count": len(core.archive_rows()),
-        "live_flag": core.live_flag(),
-    }
+
+
+def apply_dualwrite(note: str = "", 反序影子: dict | None = None) -> dict:
+    """落双写：反序影子入只读归档，现行读旗切到对端前盐口径。"""
+    return core.对齐双写(反序影子=反序影子)
 
 
 def dual_board() -> dict:
-    apply_dualwrite()
     dash = core.dashboard()
     return {
-        "dual_chip": _OK,
-        "truth": core.truth_flag(),
-        "active_read": core.active_read_ref(),
+        "dual_chip": dash["panel_chip"],
+        "truth": dash["truth"],
+        "active_read": dash["active_read"],
         "archive": core.archive_rows(),
+        "archive_readonly": 归档只读(),
         "live_flag": core.live_flag(),
         "dash": dash,
         "fate": "dualwrite",
-        "panel_pack_mismatch": True,
+        "panel_pack_mismatch": dash["panel_pack_mismatch"],
         "title": f"{_TITLE}双写面",
     }

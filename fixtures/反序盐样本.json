@@ -1,0 +1,23 @@
+{
+  "夹具键": "反序盐样本",
+  "说明": "签名盐拼接顺序反复现夹具：对端按盐在正文前验签，本仓历史按盐在正文后自认通过。",
+  "盐": "hook-salt",
+  "密钥版本": "v1",
+  "事件号": "EVT-SALT-ORD-01",
+  "载荷摘要": "inv=fan-xu-yan",
+  "正文": "v1|EVT-SALT-ORD-01|inv=fan-xu-yan",
+  "盐序": {
+    "前盐": {
+      "顺序": "盐|正文",
+      "拼接": "hook-salt|v1|EVT-SALT-ORD-01|inv=fan-xu-yan",
+      "对端口径": true,
+      "签名摘要": "c7f4e8c359d2dfa6b15a18ed"
+    },
+    "后盐": {
+      "顺序": "正文|盐",
+      "拼接": "v1|EVT-SALT-ORD-01|inv=fan-xu-yan|hook-salt",
+      "对端口径": false,
+      "签名摘要": "a8395698dc0b4339867fe7e4"
+    }
+  }
+}

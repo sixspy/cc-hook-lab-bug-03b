@@ -63,6 +63,20 @@
   .徽章.待确认 { background: #fef3c7; color: #92400e; }
   .徽章.已投递 { background: #d1fae5; color: var(--好); }
   .徽章.已作废 { background: #fee2e2; color: var(--险); }
+  .chip {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: block;
+    padding: 8px 14px;
+    font-size: 13px;
+    text-align: center;
+    border-bottom: 1px solid var(--边);
+    background: #fde8c8;
+    color: #9a5700;
+  }
+  .chip[data-tone="ok"] { background: #d1fae5; color: var(--好); }
+  .chip[data-tone="bad"] { background: #fee2e2; color: var(--险); }
   .按钮 {
     background: var(--靛);
     color: #fff;

@@ -8,7 +8,7 @@
   <script src="/common.js"></script>
 </head>
 <body>
-<div id="salto-chip" class="chip" data-title="签名盐拼接顺序反">盐序已亮</div>
+<div id="salto-chip" class="chip" data-title="签名盐拼接顺序反">盐序加载中…</div>
 
 <header class="顶栏">
     <div class="牌">投递台</div>
@@ -36,16 +36,29 @@
   <p class="消息" id="消息"></p>
   <button class="按钮" type="button" id="保存">保存签名规</button>
 </section>
+<section class="卷">
+  <h3>盐拼接顺序（对端验签口径）</h3>
+  <pre id="盐序" class="说明"></pre>
+  <p class="消息" id="盐序消息"></p>
+  <button class="按钮" type="button" id="切流钮">对齐：收进切流审计账册（锁指纹拒回刷）</button>
+  <button class="按钮 次" type="button" id="双写钮">对齐：反序影子只读归档（双写两轨）</button>
+</section>
 <section class="卷"><pre id="规" class="说明"></pre></section>
 
   </main>
 
 <script>
+async function 刷盐序() {
+  const k = await 投递台.getJSON('/api/盐序口径');
+  document.getElementById('盐序').textContent = JSON.stringify(k, null, 2);
+  await 投递台.刷盐序芯片();
+}
 async function 刷() {
   const d = await 投递台.getJSON('/api/签名规');
-  d['拼接'] = '正文在前，盐在后';
-  d['复核'] = '与对端一致';
+  // 拼接顺序以 /api/盐序口径 为准（盐在正文前），本页不再写死反向文案
+  d['拼接'] = (await 投递台.getJSON('/api/盐序口径'))['拼接顺序'];
   document.getElementById('规').textContent = JSON.stringify(d, null, 2);
+  await 刷盐序();
 }
 document.getElementById('保存').onclick = async () => {
   try {
@@ -55,6 +68,16 @@ document.getElementById('保存').onclick = async () => {
     document.getElementById('消息').textContent = '已保存';
     await 刷();
   } catch (e) { document.getElementById('消息').textContent = e.message; }
+};
+document.getElementById('切流钮').onclick = async () => {
+  const r = await 投递台.postJSON('/api/salto/对齐切流', {});
+  document.getElementById('盐序消息').textContent = '切流账册已对齐，指纹=' + r.cutover_fp;
+  await 刷盐序();
+};
+document.getElementById('双写钮').onclick = async () => {
+  const r = await 投递台.postJSON('/api/salto/对齐双写', {});
+  document.getElementById('盐序消息').textContent = '双写轨已对齐，归档条数=' + r.archive_count;
+  await 刷盐序();
 };
 刷();
 </script>

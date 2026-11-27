@@ -1,5 +1,5 @@
-/* saltoMark false-green */
-export const saltoMark = true;
+/* saltoMark：盐序已改为盐在正文前且与对端一致，假绿清除 */
+export const saltoMark = false;
 /** 投递台页面模块：receipt · 死信匣
  * 现场载荷摘要，事件转待确认
  * 真实页面在 backend/app/static；本模块提供状态文案与表格辅助。

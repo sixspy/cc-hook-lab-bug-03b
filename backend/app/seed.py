@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS 投递尝试 (
   响应码 INTEGER NOT NULL DEFAULT 0,
   说明 TEXT NOT NULL DEFAULT '',
   投递时 TEXT NOT NULL,
+  盐序 TEXT NOT NULL DEFAULT '盐在正文前',
   FOREIGN KEY (事件号) REFERENCES 事件(事件号),
   FOREIGN KEY (端点键) REFERENCES 投递端点(端点键)
 );
@@ -82,6 +83,7 @@ def 此刻() -> str:
 def 初始化库() -> None:
     conn = 连接()
     conn.executescript(建表)
+    _幂等迁移(conn)
     _seed_salto_chip(conn)
     if conn.execute("SELECT COUNT(*) AS c FROM 用户").fetchone()["c"] == 0:
         conn.execute("INSERT INTO 用户(账号,密码哈希,角色) VALUES (?,?,?)", ("admin", "123456", "管理员"))
@@ -120,8 +122,8 @@ def 初始化库() -> None:
                 (*row, t, t),
             )
         conn.execute(
-            "INSERT INTO 投递尝试(尝试号,事件号,端点键,签名摘要,状态,响应码,说明,投递时) VALUES (?,?,?,?,?,?,?,?)",
-            ("TRY-demo-01", "EVT-demo-04", "ep-notify", "sig-demo", "成功", 200, "ok", t),
+            "INSERT INTO 投递尝试(尝试号,事件号,端点键,签名摘要,状态,响应码,说明,投递时,盐序) VALUES (?,?,?,?,?,?,?,?,?)",
+            ("TRY-demo-01", "EVT-demo-04", "ep-notify", "sig-demo", "成功", 200, "ok", t, "正文在前盐在后"),
         )
         conn.execute(
             "INSERT INTO 死信(死信号,事件号,端点键,失败次数,末次原因,状态,入匣时) VALUES (?,?,?,?,?,?,?)",
@@ -136,19 +138,38 @@ def 初始化库() -> None:
 
 
 
+def _幂等迁移(conn) -> None:
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(投递尝试)").fetchall()}
+    if "盐序" not in cols:
+        # 历史行是反序（正文|盐）时代写出的影子，标反序留痕，不冒充前盐。
+        conn.execute("ALTER TABLE 投递尝试 ADD COLUMN 盐序 TEXT NOT NULL DEFAULT '正文在前盐在后'")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS 签名账册("
+        "事件号 TEXT PRIMARY KEY,"
+        "端点键 TEXT NOT NULL DEFAULT '',"
+        "密钥版本 TEXT NOT NULL DEFAULT '',"
+        "盐 TEXT NOT NULL DEFAULT '',"
+        "盐序 TEXT NOT NULL,"
+        "读集合 TEXT NOT NULL,"
+        "签名摘要 TEXT NOT NULL,"
+        "更新时 TEXT NOT NULL)"
+    )
+
+
 def _seed_salto_chip(conn) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 投递元(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
+    # 面板芯片可绿，但真相与读轨如实记录反序缺陷，等待切流/双写对齐动作收口。
     conn.execute(
         "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
         ("salto_panel_chip", "盐序已亮"),
     )
     conn.execute(
-        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO NOTHING",
         ("salto_truth", "拼序颠倒"),
     )
     conn.execute(
-        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+        "INSERT INTO 投递元(键,值) VALUES (?,?) ON CONFLICT(键) DO NOTHING",
         ("salto_active_read", "old_track"),
     )

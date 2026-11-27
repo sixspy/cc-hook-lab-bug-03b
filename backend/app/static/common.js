@@ -30,4 +30,26 @@ const 投递台 = {
     return tr;
   },
   空态(msg) { return msg || '暂无数据'; },
+  // 盐序芯片：读 /api/salto/看板 如实着色，假绿（芯片亮但未对齐）标红，不再写死“盐序已亮”。
+  async 刷盐序芯片() {
+    const el = document.getElementById('salto-chip');
+    if (!el) return;
+    try {
+      const d = await this.getJSON('/api/salto/看板');
+      const 口径 = d['盐序口径'] || {};
+      if (d.aligned) {
+        el.textContent = `盐序已亮 · ${口径['盐序'] || '盐在正文前'}（${口径['拼接顺序'] || '盐|正文'}）`;
+        el.dataset.tone = 'ok';
+      } else {
+        el.textContent = `拼序颠倒 · 读轨 ${d.active_read} · 现行口径 ${口径['拼接顺序'] || '盐|正文'}`;
+        el.dataset.tone = 'bad';
+      }
+      el.title = JSON.stringify({
+        拼接顺序: 口径['拼接顺序'], 对端一致: 口径['对端一致'], active_read: d.active_read,
+      });
+    } catch (e) { /* 未登录等场景静默，登录门会处理 */ }
+  },
 };
+
+document.addEventListener('DOMContentLoaded', () => 投递台.刷盐序芯片());
+
